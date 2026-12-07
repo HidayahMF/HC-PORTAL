@@ -28,6 +28,7 @@ export default function LeaveLog() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   const { data, loading, error } = useFetch(
     `/leave/transactions?DateStart=${DateStart}&DateEnd=${DateEnd}`,
@@ -42,6 +43,27 @@ export default function LeaveLog() {
     acc[k] = (acc[k] || 0) + 1;
     return acc;
   }, {});
+
+  async function exportXlsx() {
+    setExporting(true);
+    setErr('');
+    try {
+      const response = await api.get('/leave/transactions/export', {
+        params: { DateStart, DateEnd },
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `leave-log-${DateStart}-${DateEnd}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setErr(errMsg(e));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function run(kind) {
     setBusy(kind);
@@ -62,7 +84,7 @@ export default function LeaveLog() {
   }
 
   return (
-    <Page title="Riwayat Cuti">
+    <Page title="Riwayat Cuti" actions={<button type="button" className="btn" onClick={exportXlsx} disabled={loading || exporting || rows.length === 0}>{exporting ? 'Mengekspor...' : 'Export to Excel'}</button>}>
       <Card title="Search">
         <div className="row">
           <div>

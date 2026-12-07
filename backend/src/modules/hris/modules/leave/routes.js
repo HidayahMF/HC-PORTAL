@@ -1,6 +1,7 @@
 const { Router } = require('express');
 const { asyncHandler } = require('../../lib/http.js');
 const service = require('./service.js');
+const { createLeaveWorkbook } = require('./export.js');
 
 function leaveRouter() {
   const r = Router();
@@ -10,6 +11,19 @@ function leaveRouter() {
     '/transactions',
     asyncHandler(async (req, res) => {
       res.json(await service.transactions(req.query));
+    })
+  );
+
+  r.get(
+    '/transactions/export',
+    asyncHandler(async (req, res) => {
+      const { data } = await service.transactions(req.query);
+      const workbook = createLeaveWorkbook(data);
+      const stamp = new Date().toISOString().slice(0, 10);
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="leave-log-${stamp}.xlsx"`);
+      await workbook.xlsx.write(res);
+      res.end();
     })
   );
 
