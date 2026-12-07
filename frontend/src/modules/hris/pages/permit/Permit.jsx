@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import api from '../../api/client.js';
 import { Page, Card, DataTable } from '../../components/ui.jsx';
 import DateField from '../../components/fields/DateField.jsx';
 import { useFetch } from '../../api/useFetch.js';
@@ -23,6 +24,7 @@ export default function Permit() {
   const [DateStart, setDateStart] = useState(monthStart());
   const [DateEnd, setDateEnd] = useState(today());
   const [q, setQ] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   const { data, loading, error } = useFetch(
     `/permit?DateStart=${DateStart}&DateEnd=${DateEnd}`,
@@ -37,6 +39,25 @@ export default function Permit() {
 
   const employees = new Set(all.map((r) => r.NIP)).size;
   const totalDays = all.reduce((s, r) => s + (Number(r.NumDays) || 0), 0);
+  const exportXlsx = async () => {
+    setExporting(true);
+    try {
+      const response = await api.get('/permit/export', {
+        params: { DateStart, DateEnd, q },
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `permit-${DateStart}-${DateEnd}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      alert(e.response?.data?.message || e.message || 'Export Excel gagal.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const columns = [
     { key: 'NIP', label: 'NIP', render: (r) => t(r.NIP) },
@@ -57,7 +78,7 @@ export default function Permit() {
   ];
 
   return (
-    <Page title="Izin">
+    <Page title="Izin" actions={<button type="button" onClick={exportXlsx} disabled={loading || exporting || rows.length === 0}>{exporting ? 'Mengekspor…' : 'Export to Excel'}</button>}>
       <Card title="Periode">
         <div className="flex flex-wrap items-end gap-4">
           <div className="w-[180px]">
