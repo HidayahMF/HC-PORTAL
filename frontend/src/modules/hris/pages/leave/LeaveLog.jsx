@@ -57,7 +57,7 @@ export default function LeaveLog() {
       link.href = url;
       link.download = `leave-log-${DateStart}-${DateEnd}.xlsx`;
       link.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
       setErr(errMsg(e));
     } finally {
