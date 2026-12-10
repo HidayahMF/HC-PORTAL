@@ -66,7 +66,7 @@ async function listLetters(query) {
     const clause = where.join(' AND ');
     const offset = (query.page - 1) * query.limit;
     request.input('offset', mssql_1.default.Int, offset).input('limit', mssql_1.default.Int, query.limit);
-    const result = await request.query(`SELECT * FROM (SELECT *, COUNT(*) OVER() AS TotalCount, MAX(LetterYear) OVER() AS LatestYear FROM LetterNumbers WHERE ${clause}) AS filtered ORDER BY LetterYear DESC, CASE WHEN LetterYear = LatestYear THEN SequenceNumber END ASC, CASE WHEN LetterYear <> LatestYear THEN SequenceNumber END DESC, Id DESC OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;`);
+    const result = await request.query(`SELECT * FROM (SELECT *, COUNT(*) OVER() AS TotalCount, MAX(CASE WHEN LetterYear = YEAR(GETDATE()) THEN SequenceNumber END) OVER() AS CurrentYearMaxSequence FROM LetterNumbers WHERE ${clause}) AS filtered ORDER BY CASE WHEN LetterYear = YEAR(GETDATE()) AND SequenceNumber = CurrentYearMaxSequence THEN 0 WHEN LetterYear > YEAR(GETDATE()) THEN 1 WHEN LetterYear = YEAR(GETDATE()) THEN 2 ELSE 3 END ASC, CASE WHEN LetterYear > YEAR(GETDATE()) THEN LetterYear END ASC, CASE WHEN LetterYear > YEAR(GETDATE()) THEN SequenceNumber END ASC, CASE WHEN LetterYear = YEAR(GETDATE()) THEN SequenceNumber END DESC, CASE WHEN LetterYear < YEAR(GETDATE()) THEN LetterYear END DESC, CASE WHEN LetterYear < YEAR(GETDATE()) THEN SequenceNumber END DESC, Id DESC OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;`);
     const total = result.recordset[0]?.TotalCount ?? 0;
     return { items: result.recordset.map(mapLetter), page: query.page, limit: query.limit, total, totalPages: Math.ceil(total / query.limit) };
 }
