@@ -45,6 +45,7 @@ import LevelTwo from './pages/statistics/LevelTwo.jsx';
 import CareerPath from './pages/statistics/CareerPath.jsx';
 
 import ManResource from './pages/manpower/ManResource.jsx';
+import ResourceDetail from './pages/manpower/ResourceDetail.jsx';
 import StrategicPlanning from './pages/manpower/StrategicPlanning.jsx';
 
 import TemporaryList from './pages/temporary/TemporaryList.jsx';
@@ -52,6 +53,7 @@ import UserPr from './pages/users/UserPr.jsx';
 import UserEp from './pages/users/UserEp.jsx';
 import PolingReport from './pages/polling/PolingReport.jsx';
 import EmployeeTable from './pages/export/EmployeeTable.jsx';
+import RouterError from '../../pages/RouterError.tsx';
 
 export default function App() {
   return (
@@ -110,6 +112,7 @@ export default function App() {
         <Route path="career-path" element={<CareerPath />} />
 
         <Route path="manpower/resource" element={<ManResource />} />
+        <Route path="manpower/resource/detail" element={<ResourceDetail />} />
         <Route path="manpower/strategic" element={<StrategicPlanning />} />
 
         <Route path="temporary" element={<TemporaryList />} />
@@ -118,6 +121,7 @@ export default function App() {
         <Route path="polling" element={<PolingReport />} />
         <Route path="export/employees" element={<EmployeeTable />} />
       </Route>
+      <Route path="*" element={<RouterError />} />
     </Routes>
   );
 }

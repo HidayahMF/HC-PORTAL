@@ -72,7 +72,7 @@ async function resource() {
         const val = key_Lv3[rowJbt];
         arrtableContent[rowJbt] +=
           val != null
-            ? `<td><a href="man_resource_detail?${q({ div: key, dept: index_key_Lv2, lvl: rowJbt })}"><b>${val}</b></a></td>`
+          ? `<td><a href="/hris/manpower/resource/detail?${q({ div: key, dept: index_key_Lv2, lvl: rowJbt })}"><b>${val}</b></a></td>`
             : '<td>0</td>';
 
         if (arrtableFooter[key] === undefined) arrtableFooter[key] = {};
@@ -90,13 +90,13 @@ async function resource() {
   for (const key of Object.keys(arrrowtotal)) {
     const value = arrrowtotal[key];
     arrtableContent[key] += value
-      ? `<td><a href="man_resource_detail?${q({ lvl: key })}"><b>${value}</b></a></td>`
+      ? `<td><a href="/hris/manpower/resource/detail?${q({ lvl: key })}"><b>${value}</b></a></td>`
       : '<td>0</td>';
   }
 
   let i = 1;
   for (const key of Object.keys(arrtableContent)) {
-    tableBody += `<tr><td>${i}</td><td class="tableexport-string"><a href="http://127.0.0.1/webapps/hris/pride?jblvl=${tempJobSeq[key]}">${ucwords(lower(key))}</a></td>${arrtableContent[key]}</tr>`;
+    tableBody += `<tr><td>${i}</td><td class="tableexport-string"><a href="/hris/competence/pride?jobseq=${encodeURIComponent(tempJobSeq[key])}">${ucwords(lower(key))}</a></td>${arrtableContent[key]}</tr>`;
     i += 1;
   }
 
@@ -104,11 +104,11 @@ async function resource() {
     for (const index_key_lv_1 of Object.keys(arrtableFooter[key])) {
       const value = arrtableFooter[key][index_key_lv_1];
       tableFooter += value
-        ? `<th><a href="man_resource_detail?${q({ div: key, dept: index_key_lv_1 })}">${value}</a></th>`
+        ? `<th><a href="/hris/manpower/resource/detail?${q({ div: key, dept: index_key_lv_1 })}">${value}</a></th>`
         : '<th>0</th>';
     }
   }
-  tableFooter += `<th><a href="man_resource_detail">${endTotal}</a></th>`;
+  tableFooter += `<th><a href="/hris/manpower/resource/detail">${endTotal}</a></th>`;
 
   return {
     title: 'Man Resource',
