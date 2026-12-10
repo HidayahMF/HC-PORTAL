@@ -29,7 +29,7 @@ async function createLetter(input) {
         const sequence = current.recordset[0].NextSequence;
         const serverDate = current.recordset[0].ServerDate;
         const letterDate = isoDate(serverDate);
-        const letterNumber = `${String(sequence).padStart(3, '0')}/${input.department}/${formatMonthYear(serverDate)}/`;
+        const letterNumber = `${String(sequence).padStart(3, '0')}/BMC/${input.department}/${formatMonthYear(serverDate)}/`;
         const inserted = await new mssql_1.default.Request(transaction).input('number', mssql_1.default.NVarChar(300), letterNumber).input('sequence', mssql_1.default.Int, sequence).input('department', mssql_1.default.NVarChar(150), input.department).input('type', mssql_1.default.VarChar(10), input.type).input('subject', mssql_1.default.NVarChar(500), input.subject).input('date', mssql_1.default.Date, letterDate).query('INSERT INTO LetterNumbers (LetterNumber, SequenceNumber, DepartmentName, LetterType, Subject, LetterDate) OUTPUT INSERTED.* VALUES (@number, @sequence, @department, @type, @subject, @date);');
         await transaction.commit();
         return mapLetter(inserted.recordset[0]);
