@@ -66,7 +66,7 @@ async function listLetters(query) {
     const clause = where.join(' AND ');
     const offset = (query.page - 1) * query.limit;
     request.input('offset', mssql_1.default.Int, offset).input('limit', mssql_1.default.Int, query.limit);
-    const result = await request.query(`SELECT *, COUNT(*) OVER() AS TotalCount FROM LetterNumbers WHERE ${clause} ORDER BY LetterYear DESC, SequenceNumber ASC, Id ASC OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;`);
+    const result = await request.query(`SELECT * FROM (SELECT *, COUNT(*) OVER() AS TotalCount, MAX(LetterYear) OVER() AS LatestYear FROM LetterNumbers WHERE ${clause}) AS filtered ORDER BY LetterYear DESC, CASE WHEN LetterYear = LatestYear THEN SequenceNumber END ASC, CASE WHEN LetterYear <> LatestYear THEN SequenceNumber END DESC, Id DESC OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;`);
     const total = result.recordset[0]?.TotalCount ?? 0;
     return { items: result.recordset.map(mapLetter), page: query.page, limit: query.limit, total, totalPages: Math.ceil(total / query.limit) };
 }
