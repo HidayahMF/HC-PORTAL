@@ -178,10 +178,14 @@ async function temporaryConfirm({ NIP, InpDate } = {}) {
   return { updated: result.rowsAffected?.[0] ?? 0 };
 }
 
-/** Daftar karyawan aktif untuk dropdown NIP. */
+/** Daftar karyawan aktif untuk dropdown NIP, satu entri per NIP (data master memiliki NIP ganda; ambil nama yang terisi). */
 function employees() {
   return query(
-    `SELECT NIP, RTRIM(Name) AS Name FROM BMC.dbo.hris_Employee WHERE is_Active = '1' ORDER BY Name`
+    `SELECT RTRIM(NIP) AS NIP, MAX(RTRIM(Name)) AS Name
+       FROM BMC.dbo.hris_Employee
+      WHERE is_Active = '1'
+      GROUP BY RTRIM(NIP)
+      ORDER BY MAX(RTRIM(Name))`
   );
 }
 

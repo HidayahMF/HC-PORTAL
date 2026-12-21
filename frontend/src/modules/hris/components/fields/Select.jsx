@@ -79,7 +79,7 @@ export default function Select({ value, onChange, options = [], placeholder = '-
               {filtered.map(([v, l], i) => {
                 const isSel = String(v) === String(value);
                 return (
-                  <li key={v}>
+                  <li key={`${v}-${i}`}>
                     <button
                       type="button"
                       role="option"
