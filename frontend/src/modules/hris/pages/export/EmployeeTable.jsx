@@ -146,6 +146,29 @@ export default function EmployeeTable() {
   };
   const totalRows = allRows.length;
 
+  const [exporting, setExporting] = useState('');
+  async function exportFile(format) {
+    setExporting(format);
+    setActionError('');
+    try {
+      const response = await api.get('/export/employees/export', {
+        params: { format, ...(term.length >= 2 ? { q: term } : {}) },
+        responseType: 'blob',
+      });
+      const stamp = new Date().toISOString().slice(0, 10);
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `employees-${stamp}.${format}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setActionError(errMsg(e));
+    } finally {
+      setExporting('');
+    }
+  }
+
   const rows = useMemo(() => {
     let out = allRows;
     const active = Object.entries(filters).filter(([, value]) => String(value ?? '').trim() !== '');
@@ -186,7 +209,15 @@ export default function EmployeeTable() {
   };
 
   return (
-    <Page title="Tabel Karyawan">
+    <Page
+      title="Tabel Karyawan"
+      actions={(
+        <>
+          <button type="button" className="btn sec" onClick={() => exportFile('pdf')} disabled={loading || !!exporting || totalRows === 0}>{exporting === 'pdf' ? 'Mengekspor...' : 'Export PDF'}</button>
+          <button type="button" className="btn" onClick={() => exportFile('xlsx')} disabled={loading || !!exporting || totalRows === 0}>{exporting === 'xlsx' ? 'Mengekspor...' : 'Export to Excel'}</button>
+        </>
+      )}
+    >
       <Card title="Data Employee Active">
         <form
           className="px-4 pt-4"
