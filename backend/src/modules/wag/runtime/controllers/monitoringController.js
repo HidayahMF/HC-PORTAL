@@ -1,5 +1,33 @@
 const { mysqlPool } = require("../config/dbMySQL");
+const { sql, poolPromise } = require("../config/db");
 const logger = require("../utils/logger");
+
+function normalizeName(value) {
+  return String(value || "").trim().replace(/\s+/g, " ").toUpperCase();
+}
+
+async function attachNips(rows) {
+  if (!rows.length) return rows;
+  const names = new Set(rows.map((row) => normalizeName(row.nama)).filter(Boolean));
+  const db = await poolPromise;
+  const result = await db.request().query(`
+    SELECT RTRIM(NIP) AS nip, RTRIM(Name) AS nama
+    FROM BMC.dbo.hris_Employee
+    WHERE is_Active = '1'
+  `);
+  const matches = new Map();
+  for (const employee of result.recordset || []) {
+    const name = normalizeName(employee.nama);
+    if (!names.has(name)) continue;
+    const current = matches.get(name) || [];
+    current.push(String(employee.nip || "").trim());
+    matches.set(name, current);
+  }
+  return rows.map((row) => {
+    const candidates = matches.get(normalizeName(row.nama)) || [];
+    return { ...row, nip: candidates.length === 1 ? candidates[0] : null };
+  });
+}
 
 async function getSimMonitoring(req, res) {
   try {
@@ -49,8 +77,9 @@ async function getSimMonitoring(req, res) {
       [...params, limit, offset]
     );
 
+    const rowsWithNip = await attachNips(rows);
     res.json({
-      data: rows,
+      data: rowsWithNip,
       total,
       page,
       limit,

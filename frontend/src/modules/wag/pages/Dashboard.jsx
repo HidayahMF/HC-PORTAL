@@ -187,14 +187,15 @@ export default function Dashboard() {
     }, []);
 
     // Statistik SIM dari data monitoring nyata.
-    const stats = { total: 0, aman: 0, mendesak: 0, expired: 0 };
+    const stats = { total: 0, aman: 0, expired: 0, segeraExpired: 0 };
     (monitoring || []).forEach((r) => {
-        const sisa = Math.min(...[r.simc_sisa, r.sima_sisa].filter((n) => n != null));
+        const sisaValues = [r.simc_sisa, r.sima_sisa].filter((n) => n != null);
+        const sisa = sisaValues.length > 0 ? Math.min(...sisaValues) : null;
         stats.total += 1;
         if (sisa == null) return;
         if (sisa < 0) stats.expired += 1;
-        else if (sisa <= 14) stats.mendesak += 1;
-        else if (sisa > 30) stats.aman += 1;
+        else if (sisa <= 15) stats.segeraExpired += 1;
+        else stats.aman += 1;
     });
 
     const todayLabel = new Date().toLocaleDateString("id-ID", {
@@ -234,11 +235,11 @@ export default function Dashboard() {
                         <ErrorState title="Gagal memuat statistik" description="Data monitoring SIM tidak dapat dimuat." onRetry={reloadMonitoring} />
                     </Card>
                 ) : (
-                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                        <StatCard label="Total Karyawan" value={stats.total} icon="users" tone="brand" />
-                        <StatCard label="SIM Aman" value={stats.aman} icon="check" tone="success" />
-                        <StatCard label="SIM Mendesak (≤ 14 hari)" value={stats.mendesak} icon="alert-triangle" tone="warning" />
-                        <StatCard label="SIM Expired" value={stats.expired} icon="alert-circle" tone="danger" />
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <StatCard label="Semua" value={stats.total} icon="users" tone="brand" />
+                        <StatCard label="Aman" value={stats.aman} icon="check" tone="success" />
+                        <StatCard label="Expired" value={stats.expired} icon="alert-circle" tone="danger" />
+                        <StatCard label="Segera Expired (≤ 15 Hari)" value={stats.segeraExpired} icon="alert-triangle" tone="warning" />
                     </div>
                 )}
             </section>

@@ -10,9 +10,14 @@ const { logAudit } = require("../services/auditService");
 
 const TEMPLATES = {
   simc:
-    "Yth. Bapak/Ibu {{nama}},\n\nKami informasikan bahwa Surat Izin Mengemudi (SIM C) Anda akan habis masa berlakunya pada {{tanggal}}.\n\nMohon untuk segera memperpanjang SIM C Anda agar tetap dapat berkendara dengan legal.\n\nTerima kasih.",
+    "Yth. Bapak/Ibu {{nama}},\n\nKami mengingatkan bahwa masa berlaku SIM C Anda akan berakhir pada:\n\n📅 Tanggal berakhir: {{tanggal}}\n⏳ Sisa masa berlaku: {{sisa_hari}} hari\n\nMohon segera melakukan perpanjangan SIM C sebelum masa berlaku berakhir agar aktivitas berkendara tetap lancar dan sesuai ketentuan.\n\nTerima kasih.",
   sima:
-    "Yth. Bapak/Ibu {{nama}},\n\nKami informasikan bahwa Surat Izin Mengemudi (SIM A) Anda akan habis masa berlakunya pada {{tanggal}}.\n\nMohon untuk segera memperpanjang SIM A Anda agar tetap dapat berkendara dengan legal.\n\nTerima kasih.",
+    "Yth. Bapak/Ibu {{nama}},\n\nKami mengingatkan bahwa masa berlaku SIM A Anda akan berakhir pada:\n\n📅 Tanggal berakhir: {{tanggal}}\n⏳ Sisa masa berlaku: {{sisa_hari}} hari\n\nMohon segera melakukan perpanjangan SIM A sebelum masa berlaku berakhir agar aktivitas berkendara tetap lancar dan sesuai ketentuan.\n\nTerima kasih.",
+};
+
+const LEGACY_TEMPLATES = {
+  simc: "Yth. Bapak/Ibu {{nama}},\n\nKami informasikan bahwa Surat Izin Mengemudi (SIM C) Anda akan habis masa berlakunya pada {{tanggal}}.\n\nMohon untuk segera memperpanjang SIM C Anda agar tetap dapat berkendara dengan legal.\n\nTerima kasih.",
+  sima: "Yth. Bapak/Ibu {{nama}},\n\nKami informasikan bahwa Surat Izin Mengemudi (SIM A) Anda akan habis masa berlakunya pada {{tanggal}}.\n\nMohon untuk segera memperpanjang SIM A Anda agar tetap dapat berkendara dengan legal.\n\nTerima kasih.",
 };
 
 function createSimController(type) {
@@ -29,7 +34,15 @@ function createSimController(type) {
   async function getConfig() {
     const db = await poolPromise;
     const result = await db.request().query(`SELECT TOP 1 * FROM ${TABLE} ORDER BY id ASC`);
-    return result.recordset[0] || null;
+    const config = result.recordset[0];
+    if (!config) return null;
+
+    // Konfigurasi lama tidak memiliki sisa hari dan sering menghasilkan tanggal
+    // kosong. Gunakan template baru secara otomatis, tanpa menimpa template custom.
+    if (!config.message_template || config.message_template === LEGACY_TEMPLATES[type]) {
+      return { ...config, message_template: DEFAULT_TEMPLATE };
+    }
+    return config;
   }
 
   const getConfigHandler = async (_req, res) => {
@@ -144,7 +157,28 @@ function createSimController(type) {
       `,
       [days]
     );
-    return rows;
+    return rows.map((row) => {
+      // Beberapa versi driver mengembalikan alias DATE_FORMAT secara berbeda.
+      // Pastikan placeholder {{tanggal}} selalu punya nilai sebelum dikirim.
+      const tanggal = row.tgl || formatDate(row.sim_date);
+      return {
+        ...row,
+        tgl: tanggal,
+        tanggal,
+        sisa_hari: row.sisa_hari == null ? null : Number(row.sisa_hari),
+      };
+    });
+  }
+
+  function formatDate(value) {
+    if (!value) return "";
+    if (typeof value === "string") {
+      const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (match) return `${match[3]}-${match[2]}-${match[1]}`;
+    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return `${String(date.getDate()).padStart(2, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}-${date.getFullYear()}`;
   }
 
   const getExpiringEmployees = async (req, res) => {
@@ -219,15 +253,23 @@ function createSimController(type) {
     }
   };
 
-  async function executeAutoSend(overrideDays) {
+  async function executeAutoSend(overrideDays, { manual = false } = {}) {
     const config = await getConfig();
-    if (!config || !config.is_active) return;
+    if (!config) {
+      return { total: 0, success: 0, failed: 0, skipped: true, reason: "Konfigurasi belum tersedia" };
+    }
 
-    if (config.only_working_days) {
+    // Trigger manual harus tetap bisa dijalankan saat Auto-Send nonaktif.
+    // Status is_active hanya mengontrol scheduler otomatis.
+    if (!manual && !config.is_active) {
+      return { total: 0, success: 0, failed: 0, skipped: true, reason: "Auto-send sedang nonaktif" };
+    }
+
+    if (!manual && config.only_working_days) {
       const working = await isWorkingDay();
       if (!working) {
         logger.info("Auto-send skipped: today is not a working day", { type: LOG });
-        return;
+        return { total: 0, success: 0, failed: 0, skipped: true, reason: "Hari ini bukan hari kerja" };
       }
     }
 
@@ -237,7 +279,7 @@ function createSimController(type) {
     const employees = await fetchExpiringFromMySQL(days);
     if (employees.length === 0) {
       logger.info("No expiring employees found", { type: LOG });
-      return;
+      return { total: 0, success: 0, failed: 0, skipped: false };
     }
 
     logger.info("Auto-send sending", { type: LOG, count: employees.length });
@@ -275,6 +317,8 @@ function createSimController(type) {
       .query(`UPDATE ${TABLE} SET last_run = @last_run, updated_at = GETDATE()`);
 
     logger.info("Auto-send done", { type: LOG, success: successCount, failed: failedCount });
+
+    return { total: employees.length, success: successCount, failed: failedCount, skipped: false };
   }
 
   const triggerAutoSend = async (req, res) => {
@@ -283,7 +327,7 @@ function createSimController(type) {
       if (days !== undefined && (days < 1 || days > 365)) {
         throw BadRequest("days harus angka antara 1 dan 365");
       }
-      await executeAutoSend(days);
+      const summary = await executeAutoSend(days, { manual: true });
       const config = await getConfig();
 
       logAudit({
@@ -293,7 +337,7 @@ function createSimController(type) {
         meta: { days: days || null },
       });
 
-      res.json({ message: `Auto-send ${type} triggered`, config });
+      res.json({ message: `Auto-send ${type} triggered`, config, summary });
     } catch (error) {
       if (error && error.expose) throw error;
       logger.error("triggerAutoSend error", { type: LOG, err: error.message });

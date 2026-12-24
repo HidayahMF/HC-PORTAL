@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { jsPDF } from "jspdf";
 import { fetchAllSimEmployees } from "../services/monitoring";
 import Card from "../components/ui/Card";
 import Badge from "../components/ui/Badge";
 import IconButton from "../components/ui/IconButton";
+import Button from "../components/ui/Button";
 import PageHeader from "../components/ui/PageHeader";
 import StatCard from "../components/ui/StatCard";
 import Input from "../components/ui/Input";
@@ -10,6 +12,7 @@ import Select from "../components/ui/Select";
 import DataTable from "../components/ui/DataTable";
 import ErrorState from "../components/ui/ErrorState";
 import Avatar from "../components/Avatar";
+import logoBmc from "../../../assets/logobmcwithprecision.png";
 
 function getSimStatus(sisaHari) {
     if (sisaHari == null) return null;
@@ -22,11 +25,9 @@ function getSimStatus(sisaHari) {
 
 const STATUS_FILTERS = [
     { key: "all", label: "Semua" },
-    { key: "expired", label: "Expired" },
-    { key: "kritis", label: "Kritis" },
-    { key: "mendesak", label: "Mendesak" },
-    { key: "perhatian", label: "Perlu Diperhatikan" },
     { key: "aman", label: "Aman" },
+    { key: "expired", label: "Expired" },
+    { key: "segeraExpired", label: "Segera Expired (≤ 15 Hari)" },
 ];
 
 function minSisa(emp) {
@@ -38,14 +39,10 @@ function matchesStatus(min, key) {
     switch (key) {
         case "expired":
             return min < 0;
-        case "kritis":
-            return min >= 0 && min <= 7;
-        case "mendesak":
-            return min >= 8 && min <= 14;
-        case "perhatian":
-            return min >= 15 && min <= 30;
         case "aman":
-            return min > 30;
+            return min > 15;
+        case "segeraExpired":
+            return min >= 0 && min <= 15;
         default:
             return true;
     }
@@ -60,6 +57,7 @@ export default function MonitoringSimPage() {
     const [simFilter, setSimFilter] = useState("all");
     const [divisiFilter, setDivisiFilter] = useState("all");
     const [sortKey, setSortKey] = useState("sisa");
+    const [exporting, setExporting] = useState(false);
 
     const fetchAll = useCallback(async () => {
         // Ambil semua halaman pagination agar dataset lengkap (bukan cuma 50 pertama).
@@ -67,6 +65,7 @@ export default function MonitoringSimPage() {
 
         return rows.map((r) => ({
             key: `${r.nama}|${r.divisi || ""}|${r.no_hp || ""}`,
+            nip: r.nip || "",
             nama: r.nama,
             divisi: r.divisi || "",
             no_hp: r.no_hp || "",
@@ -109,9 +108,7 @@ export default function MonitoringSimPage() {
 
     const stats = useMemo(() => {
         let expired = 0,
-            kritis = 0,
-            mendesak = 0,
-            perhatian = 0,
+            segeraExpired = 0,
             aman = 0,
             tanpa = 0;
         employees.forEach((e) => {
@@ -121,12 +118,10 @@ export default function MonitoringSimPage() {
                 return;
             }
             if (min < 0) expired++;
-            else if (min <= 7) kritis++;
-            else if (min <= 14) mendesak++;
-            else if (min <= 30) perhatian++;
+            else if (min <= 15) segeraExpired++;
             else aman++;
         });
-        return { total: employees.length, expired, kritis, mendesak, perhatian, aman, tanpa };
+        return { total: employees.length, expired, segeraExpired, aman, tanpa };
     }, [employees]);
 
     const divisions = useMemo(() => {
@@ -153,7 +148,129 @@ export default function MonitoringSimPage() {
         });
     }, [employees, search, statusFilter, simFilter, divisiFilter, sortKey]);
 
-    const statTone = { all: "brand", expired: "danger", kritis: "danger", mendesak: "warning", perhatian: "info", aman: "success" };
+    const statTone = { all: "brand", aman: "success", expired: "danger", segeraExpired: "warning" };
+
+    function formatNow() {
+        return new Intl.DateTimeFormat("id-ID", {
+            timeZone: "Asia/Jakarta", day: "2-digit", month: "2-digit", year: "numeric",
+            hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+        }).format(new Date()).replace(",", "");
+    }
+
+    function formatSimDate(value) {
+        if (!value) return "-";
+        const match = String(value).match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        return match ? value : String(value);
+    }
+
+    function simPdfLines(sim) {
+        if (!sim) return ["Data tidak tersedia"];
+        const days = Number(sim.sisa_hari);
+        if (days < 0) return [formatSimDate(sim.tgl), `Terlambat ${Math.abs(days)} hari`];
+        if (days === 0) return [formatSimDate(sim.tgl), "Berakhir hari ini"];
+        return [formatSimDate(sim.tgl), `Sisa ${days} hari`];
+    }
+
+    function statusColor(status) {
+        if (status === "Expired") return [185, 28, 28];
+        if (status === "Kritis") return [194, 65, 12];
+        if (status === "Perlu Diperhatikan") return [161, 98, 7];
+        if (status === "Aman") return [21, 128, 61];
+        return [100, 116, 139];
+    }
+
+    function exportPdf() {
+        if (filtered.length === 0) return;
+        setExporting(true);
+        try {
+            const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+            const margin = 11;
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const pageHeight = doc.internal.pageSize.getHeight();
+            const columns = [
+                { label: "No", width: 9 }, { label: "NIP", width: 22 }, { label: "Nama Karyawan", width: 49 },
+                { label: "Divisi", width: 35 }, { label: "SIM C", width: 43 }, { label: "SIM A", width: 43 },
+                { label: "Status Keseluruhan", width: 34 }, { label: "Sisa Hari Terdekat", width: 35 },
+            ];
+            const tableWidth = columns.reduce((sum, column) => sum + column.width, 0);
+            const generatedAt = formatNow();
+            const filterLabel = statusFilter === "all" ? "Semua" : STATUS_FILTERS.find((f) => f.key === statusFilter)?.label || statusFilter;
+            const simLabel = simFilter === "all" ? "Semua jenis SIM" : simFilter.toUpperCase();
+            const divisionLabel = divisiFilter === "all" ? "Semua divisi" : divisiFilter;
+            const summary = { total: filtered.length, expired: 0, segeraExpired: 0, aman: 0 };
+            filtered.forEach((employee) => {
+                const min = minSisa(employee);
+                if (min == null) return;
+                if (min < 0) summary.expired += 1;
+                else if (min <= 15) summary.segeraExpired += 1;
+                else summary.aman += 1;
+            });
+            const drawFooter = (page, total) => {
+                doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(100, 116, 139);
+                doc.text("Dokumen Internal – PT Braja Mukti Cakra", margin, pageHeight - 5);
+                doc.text(`Dicetak pada: ${generatedAt} WIB`, pageWidth / 2, pageHeight - 5, { align: "center" });
+                doc.text(`Halaman ${page} dari ${total}`, pageWidth - margin, pageHeight - 5, { align: "right" });
+            };
+            const drawTableHeader = (y) => {
+                doc.setFillColor(20, 43, 105);
+                doc.setTextColor(255, 255, 255);
+                doc.rect(margin, y, tableWidth, 8, "F"); let x = margin;
+                doc.setFont("helvetica", "bold"); doc.setFontSize(7.5);
+                columns.forEach((column) => { doc.text(column.label, x + 2, y + 5); x += column.width; });
+                return y + 8;
+            };
+            const drawCorporateHeader = (firstPage) => {
+                if (firstPage) {
+                    doc.addImage(logoBmc, "PNG", margin, 10, 32, 12);
+                    doc.setTextColor(22, 45, 92); doc.setFont("helvetica", "bold"); doc.setFontSize(11);
+                    doc.text("PT BRAJA MUKTI CAKRA", margin + 37, 15);
+                    doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(100, 116, 139);
+                    doc.text("Human Capital – Employee Driving License Monitoring", margin + 37, 20);
+                    doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(22, 45, 92);
+                    doc.text("LAPORAN MONITORING MASA BERLAKU SIM KARYAWAN", margin, 32);
+                    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(100, 116, 139);
+                    doc.text(`Generate: ${generatedAt} WIB  •  INTERNAL`, pageWidth - margin, 32, { align: "right" });
+                    doc.setDrawColor(22, 45, 92); doc.line(margin, 36, pageWidth - margin, 36);
+                    doc.setFontSize(8); doc.setTextColor(51, 65, 85);
+                    doc.text(`Status SIM: ${filterLabel}`, margin, 42); doc.text(`Jenis SIM: ${simLabel}`, margin + 58, 42);
+                    doc.text(`Divisi: ${divisionLabel}`, margin + 112, 42); doc.text(`Jumlah data: ${filtered.length}`, pageWidth - margin, 42, { align: "right" });
+                    doc.text("Tanggal acuan: hari ini (Asia/Jakarta)", margin, 47);
+                    let x = margin; const items = [["Semua", summary.total, [22,45,92]], ["Aman", summary.aman, [21,128,61]], ["Expired", summary.expired, [185,28,28]], ["Segera Expired (≤ 15 Hari)", summary.segeraExpired, [194,65,12]]];
+                    const cardWidth = tableWidth / items.length - 2;
+                    items.forEach(([label, value, color]) => { doc.setFillColor(241,245,249); doc.rect(x, 52, cardWidth, 12, "F"); doc.setTextColor(...color); doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text(String(value), x + 3, 58); doc.setFont("helvetica", "normal"); doc.setFontSize(6.5); doc.text(label, x + 3, 62); x += cardWidth + 2; });
+                    return 70;
+                }
+                doc.setTextColor(22,45,92); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text("LAPORAN MONITORING MASA BERLAKU SIM KARYAWAN", margin, 12);
+                doc.setDrawColor(22,45,92); doc.line(margin, 15, pageWidth - margin, 15);
+                return 19;
+            };
+            let y = drawCorporateHeader(true);
+            y = drawTableHeader(y);
+            doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(30, 41, 59);
+            filtered.forEach((employee, index) => {
+                const min = minSisa(employee);
+                const status = getSimStatus(min)?.label || "-";
+                const simValue = (sim) => simPdfLines(sim).join("\n");
+                const values = [String(index + 1), employee.nip || "-", employee.nama || "-", employee.divisi || "-", simValue(employee.simc), simValue(employee.sima), status, min == null ? "Data tidak tersedia" : min < 0 ? `Terlambat ${Math.abs(min)} hari` : min === 0 ? "Berakhir hari ini" : `Sisa ${min} hari`];
+                const lines = values.map((value, columnIndex) => doc.splitTextToSize(value, columns[columnIndex].width - 4));
+                const rowHeight = Math.max(10, ...lines.map((line) => line.length * 3.2 + 3));
+                if (y + rowHeight > pageHeight - 10) {
+                    doc.addPage();
+                    y = drawCorporateHeader(false); y = drawTableHeader(y);
+                }
+                if (index % 2 === 0) { doc.setFillColor(241,245,249); doc.rect(margin, y, tableWidth, rowHeight, "F"); }
+                let x = margin; lines.forEach((line, columnIndex) => { doc.setTextColor(...(columnIndex === 6 ? statusColor(status) : [30,41,59])); doc.text(line, x + 2, y + 4); x += columns[columnIndex].width; });
+                doc.setDrawColor(209,213,219);
+                doc.line(margin, y + rowHeight, margin + tableWidth, y + rowHeight);
+                y += rowHeight;
+            });
+            const totalPages = doc.getNumberOfPages();
+            for (let page = 1; page <= totalPages; page += 1) { doc.setPage(page); drawFooter(page, totalPages); }
+            doc.save(`monitoring-sim-karyawan-${new Date().toISOString().slice(0, 10)}.pdf`);
+        } finally {
+            setExporting(false);
+        }
+    }
 
     function SimCell({ sim }) {
         if (!sim) return <span className="text-txt-placeholder">-</span>;
@@ -174,12 +291,17 @@ export default function MonitoringSimPage() {
                 title="Monitoring SIM"
                 description="Pantau masa berlaku SIM A & SIM C seluruh karyawan"
                 actions={
-                    <IconButton icon="refresh" label="Segarkan data" variant="outline" onClick={handleRefresh} disabled={loading} />
+                    <>
+                        <Button icon="file" variant="secondary" onClick={exportPdf} disabled={loading || exporting || filtered.length === 0}>
+                            {exporting ? "Menyiapkan..." : "Download PDF"}
+                        </Button>
+                        <IconButton icon="refresh" label="Segarkan data" variant="outline" onClick={handleRefresh} disabled={loading} />
+                    </>
                 }
             />
 
             {/* Stat cards = filter */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {STATUS_FILTERS.map((f) => {
                     const value = f.key === "all" ? stats.total : stats[f.key];
                     return (
@@ -230,7 +352,6 @@ export default function MonitoringSimPage() {
                         onChange={(e) => setSortKey(e.target.value)}
                         options={[
                             { value: "sisa", label: "Sisa hari (terdekat)" },
-                            { value: "nama", label: "Nama (A-Z)" },
                             { value: "divisi", label: "Divisi" },
                         ]}
                     />
@@ -256,7 +377,7 @@ export default function MonitoringSimPage() {
                         <div className="flex items-center justify-between">
                             <span className="text-[13px] text-txt-muted">{filtered.length} karyawan</span>
                             <span className="text-[13px] text-txt-muted">
-                                {stats.expired} expired • {stats.kritis + stats.mendesak} mendesak/kritis
+                                {stats.expired} expired • {stats.segeraExpired} segera expired
                             </span>
                         </div>
                     }

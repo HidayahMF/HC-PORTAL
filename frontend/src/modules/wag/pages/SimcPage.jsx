@@ -170,6 +170,9 @@ export default function SimcPage({ type = "simc" }) {
                 id: e.nama,
                 nama: e.nama,
                 no_hp: e.no_hp,
+                tgl: e.tgl,
+                tanggal: e.tanggal || e.tgl,
+                sisa_hari: e.sisa_hari,
             }));
             const res = await API.post(`${API_BASE}/test-send`, { message, employees: payloadEmployees });
             const summary = res.data?.summary;
@@ -191,8 +194,17 @@ export default function SimcPage({ type = "simc" }) {
         setConfirmTrigger(false);
         setTriggering(true);
         try {
-            await API.post(`${API_BASE}/trigger`, { days: triggerDays });
-            toast.success(`Auto-send ${LABEL} berhasil di-trigger`);
+            const res = await API.post(`${API_BASE}/trigger`, { days: triggerDays });
+            const summary = res.data?.summary;
+            if (summary?.skipped) {
+                toast.error(summary.reason || `Trigger ${LABEL} dilewati`);
+            } else if (summary && summary.total === 0) {
+                toast.success(`Tidak ada karyawan dengan ${LABEL} yang akan expired dalam ${triggerDays} hari`);
+            } else if (summary) {
+                toast.success(`Trigger ${LABEL}: ${summary.success} berhasil, ${summary.failed} gagal`);
+            } else {
+                toast.success(`Auto-send ${LABEL} berhasil di-trigger`);
+            }
             await loadConfig();
         } catch (err) {
             toast.error(err?.response?.data?.message || `Gagal trigger ${LABEL}`);

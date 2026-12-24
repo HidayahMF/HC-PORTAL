@@ -71,9 +71,12 @@ describe("Dashboard overview", () => {
 
   it("menampilkan statistik SIM dari data monitoring", async () => {
     renderDashboard();
-    // total 3 karyawan, 1 expired, 1 mendesak (5 hari), 1 aman (min 45 & 20 → 20 = perhatian, bukan aman)
+    // total 3 karyawan, 1 expired, 1 segera expired (5 hari), 1 aman (20 hari)
     expect(await screen.findByText("3")).toBeInTheDocument();
-    expect(screen.getByText("SIM Expired")).toBeInTheDocument();
+    expect(screen.getByText("Semua")).toBeInTheDocument();
+    expect(screen.getByText("Aman")).toBeInTheDocument();
+    expect(screen.getByText("Expired")).toBeInTheDocument();
+    expect(screen.getByText("Segera Expired (≤ 15 Hari)")).toBeInTheDocument();
   });
 
   it("menampilkan aksi cepat ke halaman terkait", async () => {
