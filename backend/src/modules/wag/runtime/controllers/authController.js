@@ -93,7 +93,9 @@ const login = async (req, res) => {
     logger.info("login success", { nip: normalizedNip, role });
     auditLogin(normalizedNip, true);
 
-    res.json({
+    // Keep the legacy top-level fields for existing API clients, and also
+    // provide `data` for the shared HC Portal API client (which unwraps it).
+    const response = {
       success: true,
       token,
       user: {
@@ -102,9 +104,12 @@ const login = async (req, res) => {
         nama: user.nama,
         role,
       },
-    });
+    };
+    res.json({ ...response, data: { token: response.token, user: response.user } });
   } catch (error) {
-    logger.error("login error", { err: error?.message });
+    // The client must receive a generic message, but the server log needs the
+    // actual cause (most commonly an unreachable SQL Server in production).
+    logger.error("login error", { err: error?.message, stack: error?.stack });
     res.status(500).json({
       success: false,
       message: "Terjadi kesalahan pada server.",
