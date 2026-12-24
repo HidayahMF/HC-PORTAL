@@ -613,7 +613,7 @@ export default function ScheduledMessagesPage() {
                         <div>
                             <div className="mb-2 flex items-center justify-between">
                                 <div className="text-[13px] font-medium text-txt-secondary">Penerima ({selectedEmployeeIds.length} dipilih)</div>
-                                <button type="button" onClick={toggleSelectAll} className="text-xs font-semibold text-brand hover:underline">
+                                <button type="button" onClick={toggleSelectAll} className="text-xs font-semibold text-brand">
                                     {filteredEmployees.length > 0 && filteredEmployees.every((e) => selectedEmployeeIds.includes(e.id)) ? "Hapus semua" : `Pilih semua (${filteredEmployees.length})`}
                                 </button>
                             </div>

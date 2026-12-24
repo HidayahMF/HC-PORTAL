@@ -274,7 +274,7 @@ export default function Dashboard() {
                     <h2 id="recent-schedules" className="text-sm font-bold uppercase tracking-widest text-txt-muted">
                         Jadwal Pesan Terbaru
                     </h2>
-                    <Link to="/wag/scheduled" className="flex items-center gap-1 text-xs font-semibold text-brand hover:underline">
+                    <Link to="/wag/scheduled" className="flex items-center gap-1 text-xs font-semibold text-brand">
                         Lihat semua
                         <Icon name="chevron-right" size={13} />
                     </Link>

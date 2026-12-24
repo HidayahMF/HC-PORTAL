@@ -127,7 +127,7 @@ export default function AppShell() {
   const closeMobile = () => setMobileOpen(false);
 
   return (
-    <div className="flex min-h-screen bg-surface">
+    <div className="wag-shell flex min-h-screen bg-surface">
       {/* Sidebar desktop */}
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 border-r border-surface-border bg-surface-card transition-[width] duration-200 lg:block ${
