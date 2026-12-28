@@ -289,6 +289,14 @@ async function addSudden({ NIP, StartDate, EndDate, Remark, InpBy } = {}) {
     { Id: id, NIP, Remark: String(Remark ?? '').trim() }
   );
 
+  /* View vw_hris_Leave_Transaction (Leave Log) hanya memuat pengajuan yang punya baris hris_Approval.
+     Cuti dadakan dibuat langsung disetujui (StatusId 3 = Approved) agar ikut tampil. */
+  await execute(
+    `INSERT INTO BMC.dbo.hris_Approval (Id, Priority, NIP, StatusId, Remark, UpdDate)
+     VALUES (@Id, 1, @NIP, 3, '', getdate())`,
+    { Id: id, NIP }
+  );
+
   const days = await query(
     `;WITH d AS (
         SELECT CAST(@Start AS date) AS dt
