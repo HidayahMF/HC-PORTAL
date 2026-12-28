@@ -28,7 +28,7 @@ export default function LeaveLog() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState('');
 
   const { data, loading, error } = useFetch(
     `/leave/transactions?DateStart=${DateStart}&DateEnd=${DateEnd}`,
@@ -44,24 +44,24 @@ export default function LeaveLog() {
     return acc;
   }, {});
 
-  async function exportXlsx() {
-    setExporting(true);
+  async function exportFile(format) {
+    setExporting(format);
     setErr('');
     try {
       const response = await api.get('/leave/transactions/export', {
-        params: { DateStart, DateEnd },
+        params: { DateStart, DateEnd, format },
         responseType: 'blob',
       });
       const url = URL.createObjectURL(response.data);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `leave-log-${DateStart}-${DateEnd}.xlsx`;
+      link.download = `leave-log-${DateStart}-${DateEnd}.${format}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
       setErr(errMsg(e));
     } finally {
-      setExporting(false);
+      setExporting('');
     }
   }
 
@@ -84,7 +84,15 @@ export default function LeaveLog() {
   }
 
   return (
-    <Page title="Riwayat Cuti" actions={<button type="button" className="btn" onClick={exportXlsx} disabled={loading || exporting || rows.length === 0}>{exporting ? 'Mengekspor...' : 'Export to Excel'}</button>}>
+    <Page
+      title="Riwayat Cuti"
+      actions={(
+        <>
+          <button type="button" className="btn sec" onClick={() => exportFile('xls')} disabled={loading || !!exporting || rows.length === 0}>{exporting === 'xls' ? 'Mengekspor...' : 'Export to XLS'}</button>
+          <button type="button" className="btn" onClick={() => exportFile('xlsx')} disabled={loading || !!exporting || rows.length === 0}>{exporting === 'xlsx' ? 'Mengekspor...' : 'Export to Excel'}</button>
+        </>
+      )}
+    >
       <Card title="Search">
         <div className="row">
           <div>

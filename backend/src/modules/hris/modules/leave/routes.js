@@ -1,7 +1,8 @@
 const { Router } = require('express');
 const { asyncHandler } = require('../../lib/http.js');
 const service = require('./service.js');
-const { createLeaveWorkbook } = require('./export.js');
+const { createLeaveWorkbook, createLeaveXlsBuffer } = require('./export.js');
+const { httpError } = require('../../lib/http.js');
 
 function leaveRouter() {
   const r = Router();
@@ -17,9 +18,17 @@ function leaveRouter() {
   r.get(
     '/transactions/export',
     asyncHandler(async (req, res) => {
+      const format = String(req.query.format ?? 'xlsx').toLowerCase();
+      if (!['xlsx', 'xls'].includes(format)) throw httpError(400, 'format harus xlsx atau xls');
       const { data } = await service.transactions(req.query);
-      const workbook = createLeaveWorkbook(data);
       const stamp = new Date().toISOString().slice(0, 10);
+      if (format === 'xls') {
+        res.setHeader('Content-Type', 'application/vnd.ms-excel');
+        res.setHeader('Content-Disposition', `attachment; filename="leave-log-${stamp}.xls"`);
+        res.end(createLeaveXlsBuffer(data));
+        return;
+      }
+      const workbook = createLeaveWorkbook(data);
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       res.setHeader('Content-Disposition', `attachment; filename="leave-log-${stamp}.xlsx"`);
       await workbook.xlsx.write(res);

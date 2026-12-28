@@ -1,4 +1,24 @@
 const ExcelJS = require('exceljs');
+const XLSX = require('xlsx');
+
+const LEAVE_HEADERS = ['Tanggal', 'NIP', 'Nama', 'Bagian', 'Jenis-Cuti', 'Remark'];
+const LEAVE_KEYS = ['DATE', 'NIP', 'Name', 'NamaDepartemen', 'Jenis-Cuti', 'Remark'];
+
+/* Format .xls (BIFF8) lewat SheetJS; ExcelJS hanya menulis .xlsx. */
+function createLeaveXlsBuffer(rows) {
+  const data = [
+    LEAVE_HEADERS,
+    ...rows.map((row) => {
+      const date = row.DATE instanceof Date ? row.DATE.toISOString().slice(0, 10) : row.DATE;
+      return LEAVE_KEYS.map((key) => (key === 'DATE' ? date : row[key] ?? ''));
+    }),
+  ];
+  const sheet = XLSX.utils.aoa_to_sheet(data);
+  sheet['!cols'] = [16, 16, 28, 24, 20, 40].map((wch) => ({ wch }));
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, 'Leave Log');
+  return XLSX.write(workbook, { type: 'buffer', bookType: 'xls' });
+}
 
 function createLeaveWorkbook(rows) {
   const workbook = new ExcelJS.Workbook();
@@ -22,4 +42,4 @@ function createLeaveWorkbook(rows) {
   return workbook;
 }
 
-module.exports = { createLeaveWorkbook };
+module.exports = { createLeaveWorkbook, createLeaveXlsBuffer };
