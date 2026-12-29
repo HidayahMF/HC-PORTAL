@@ -7,15 +7,18 @@ const LEAVE_WIDTHS = [16, 16, 28, 24, 20, 40];
 
 const pad = (n) => String(n).padStart(2, '0');
 
-/* Tanggal ditulis sebagai teks dd/mm/yyyy, sama dengan kolom Tanggal di tabel Riwayat Cuti.
+/* Tanggal ditulis sebagai teks "dd mm yyyy" (dipisah spasi).
    Teks (bukan tanggal Excel) supaya tidak diubah otomatis saat dibuka atau diedit. */
 const formatDate = (v) => {
   if (v === null || v === undefined || v === '') return '';
   if (v instanceof Date) {
     if (Number.isNaN(v.getTime())) return '';
-    return `${pad(v.getDate())}/${pad(v.getMonth() + 1)}/${v.getFullYear()}`;
+    return `${pad(v.getDate())} ${pad(v.getMonth() + 1)} ${v.getFullYear()}`;
   }
-  return String(v).trim();
+  const s = String(v).trim();
+  // Service mengirim dd/mm/yyyy; ganti pemisahnya dengan spasi.
+  const m = s.match(/^(\d{2})[/-](\d{2})[/-](\d{4})$/);
+  return m ? `${m[1]} ${m[2]} ${m[3]}` : s;
 };
 
 /* Format .xls (BIFF8) lewat SheetJS; ExcelJS hanya menulis .xlsx. */

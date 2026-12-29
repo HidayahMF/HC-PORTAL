@@ -13,9 +13,10 @@ const sampleRow = {
   Remark: 'Cuti keluarga',
 };
 
-test('formatDate returns dd/mm/yyyy text for dates and passes strings through', () => {
-  assert.equal(formatDate(new Date(2026, 11, 7)), '07/12/2026');
-  assert.equal(formatDate('07/12/2026'), '07/12/2026');
+test('formatDate returns "dd mm yyyy" text for dates and converts service dd/mm/yyyy strings', () => {
+  assert.equal(formatDate(new Date(2026, 11, 7)), '07 12 2026');
+  assert.equal(formatDate('07/12/2026'), '07 12 2026');
+  assert.equal(formatDate('07 12 2026'), '07 12 2026');
   assert.equal(formatDate(null), '');
   assert.equal(formatDate(new Date('invalid')), '');
 });
@@ -24,7 +25,7 @@ test('leave workbook maps log fields into the expected columns', () => {
   const workbook = createLeaveWorkbook([sampleRow]);
   const sheet = workbook.getWorksheet('Leave Log');
   assert.deepEqual(sheet.getRow(1).values.slice(1), ['Tanggal', 'NIP', 'Nama', 'Bagian', 'Jenis-Cuti', 'Remark']);
-  assert.deepEqual(sheet.getRow(2).values.slice(1), ['07/12/2026', '001', 'Ayu', 'HR', 'Tahunan', 'Cuti keluarga']);
+  assert.deepEqual(sheet.getRow(2).values.slice(1), ['07 12 2026', '001', 'Ayu', 'HR', 'Tahunan', 'Cuti keluarga']);
 });
 
 test('leave workbook writes the date column as text so edits do not convert it', () => {
@@ -42,7 +43,7 @@ test('leave xls buffer is a BIFF8 workbook with the same columns', () => {
   const sheet = XLSX.read(buffer, { type: 'buffer' }).Sheets['Leave Log'];
   assert.deepEqual(XLSX.utils.sheet_to_json(sheet, { header: 1 }), [
     ['Tanggal', 'NIP', 'Nama', 'Bagian', 'Jenis-Cuti', 'Remark'],
-    ['07/12/2026', '001', 'Ayu', 'HR', 'Tahunan', 'Cuti keluarga'],
+    ['07 12 2026', '001', 'Ayu', 'HR', 'Tahunan', 'Cuti keluarga'],
   ]);
   assert.equal(sheet.A2.t, 's');
 });
